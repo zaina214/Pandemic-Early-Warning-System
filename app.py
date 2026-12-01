@@ -9,15 +9,11 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-h1, h2, h3 {
-    color: #7DD3FC;
-}
-
 div[data-testid="stMetric"] {
-    background-color: #141C2E;
+    background-color: rgba(128, 128, 128, 0.12);
     padding: 20px;
     border-radius: 12px;
-    border: 1px solid #26324A;
+    border: 1px solid rgba(128, 128, 128, 0.35);
 }
 </style>
 """, unsafe_allow_html=True)

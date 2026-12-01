@@ -5,29 +5,14 @@ st.set_page_config(
     page_title="Pandemic Early Warning System",
     page_icon="🦠",
     layout="wide"
-)
-st.markdown("""
-<style>
-.stApp {
-    background-color: #F4F7FB;
-}
+[theme]
+base = "dark"
+primaryColor = "#38BDF8"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#141C2E"
+textColor = "#E6EEF9"
+font = "sans serif"
 
-h1, h2, h3 {
-    color: #17365D;
-}
-
-section[data-testid="stSidebar"] {
-    background-color: #E5EDF5;
-}
-
-div[data-testid="stMetric"] {
-    background-color: white;
-    padding: 20px;
-    border-radius: 12px;
-    border: 1px solid #DCE5EF;
-}
-</style>
-""", unsafe_allow_html=True)
 # Historical fictional readings
 weeks = ["Week 1", "Week 2", "Week 3",
          "Week 4", "Week 5", "Week 6"]

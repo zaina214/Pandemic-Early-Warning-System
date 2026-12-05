@@ -8,15 +8,47 @@ st.set_page_config(
     layout="wide"
 )
 
+# ---------- Detect light or dark mode ----------
+try:
+    IS_DARK = st.context.theme.type == "dark"
+except Exception:
+    IS_DARK = False
+
+# Heading colour for "Latest Viral Signal Readings"
+LATEST_COLOR = "#ADE8F4" if IS_DARK else "#0096C7"
+
 # ---------- Look and feel (works in light and dark mode) ----------
-st.markdown("""
+# Sizes (in pt). Text under a heading = heading size minus 2.5pt.
+#   Section headings: 20pt  ->  text under them: 17.5pt
+#   Subtitle:         20pt  ->  text under it:   17.5pt
+css = """
 <style>
 h1 {
     font-size: 3rem !important;
 }
 
 h2 {
-    font-size: 2rem !important;
+    font-size: 20pt !important;
+}
+
+.subtitle {
+    font-size: 20pt;
+    font-weight: 600;
+    margin-top: -6px;
+}
+
+.desc {
+    font-size: 17.5pt;
+    font-weight: 400;
+    line-height: 1.5;
+    margin: 6px 0 18px 0;
+}
+
+.big-heading {
+    font-size: 30pt;
+    font-weight: 800;
+    color: __LATEST_COLOR__;
+    margin: 28px 0 12px 0;
 }
 
 div[data-testid="stMetric"] {
@@ -82,20 +114,30 @@ div[data-testid="stAlert"] p {
     line-height: 1.4;
 }
 </style>
-""", unsafe_allow_html=True)
+""".replace("__LATEST_COLOR__", LATEST_COLOR)
+
+st.markdown(css, unsafe_allow_html=True)
 
 # ---------- Data ----------
-weeks = ["Week 1", "Week 2", "Week 3",
-         "Week 4", "Week 5", "Week 6"]
+# Samples are collected every 3 days, all within 15 days.
+# Viral signal uses a scale modelled on the CDC Wastewater Viral Activity
+# Level (WVAL) for COVID-19:
+#   Normal      = up to 4.9   (very low / low)
+#   Watch       = 4.9 to 7.9  (moderate)
+#   Investigate = above 7.9   (high / very high)
+NORMAL_LIMIT = 4.9
+WATCH_LIMIT = 7.9
 
-community_a = [45, 25, 30, 45, 55, 65]
-community_b = [30, 35, 22, 65, 75, 50]
-community_c = [60, 20, 25, 30, 35, 40]
+test_days = [3, 6, 9, 12, 15]
+
+community_a = [2.4, 2.9, 3.8, 5.1, 6.3]
+community_b = [3.1, 4.6, 6.8, 9.4, 8.6]
+community_c = [3.4, 2.8, 2.5, 2.2, 2.0]
 
 COMMUNITY_COLORS = {
-    "Community A": "#8B5CF6",
-    "Community B": "#F97316",
-    "Community C": "#14B8A6"
+    "Community A": "#4B0082",
+    "Community B": "#0B6623",
+    "Community C": "#1E90FF"
 }
 
 STATUS_COLORS = {
@@ -109,14 +151,24 @@ community_scale = alt.Scale(
     range=list(COMMUNITY_COLORS.values())
 )
 
-status_scale = alt.Scale(
-    domain=list(STATUS_COLORS.keys()),
-    range=list(STATUS_COLORS.values())
+# ---------- Heading ----------
+st.title("🦠 Pandemic Early Warning System 🧪")
+
+st.markdown(
+    '<div class="subtitle">'
+    'Wastewater Surveillance Dashboard | Educational Demonstration'
+    '</div>',
+    unsafe_allow_html=True
 )
 
-# ---------- Heading ----------
-st.title("🦠 Pandemic Early Warning System")
-st.caption("Wastewater Surveillance Dashboard | Educational Demonstration")
+st.markdown(
+    '<div class="desc">'
+    'Showing the viral signal taken from the Wastewater Surveillance System '
+    'to predict whether a community is approaching a pandemic and what type '
+    'of help is needed.'
+    '</div>',
+    unsafe_allow_html=True
+)
 
 st.info(
     "This website uses fictional readings to demonstrate "
@@ -127,13 +179,13 @@ st.info(
 st.sidebar.header("Adjust Latest Readings")
 
 latest_a = st.sidebar.slider(
-    "Community A", 0, 100, community_a[-1]
+    "Community A", 0.0, 15.0, float(community_a[-1]), step=0.1
 )
 latest_b = st.sidebar.slider(
-    "Community B", 0, 100, community_b[-1]
+    "Community B", 0.0, 15.0, float(community_b[-1]), step=0.1
 )
 latest_c = st.sidebar.slider(
-    "Community C", 0, 100, community_c[-1]
+    "Community C", 0.0, 15.0, float(community_c[-1]), step=0.1
 )
 
 latest_readings = {
@@ -144,9 +196,9 @@ latest_readings = {
 
 # ---------- Warning system ----------
 def get_warning(reading):
-    if reading < 40:
+    if reading <= NORMAL_LIMIT:
         return "Normal"
-    elif reading < 70:
+    elif reading <= WATCH_LIMIT:
         return "Watch"
     else:
         return "Investigate"
@@ -176,19 +228,23 @@ col2.metric("🟠 Watch Communities", watch_count)
 col3.metric("🔴 Investigate Communities", investigate_count)
 
 # ---------- Individual community cards ----------
-st.header("Latest Community Readings")
+st.markdown(
+    '<div class="big-heading">Latest Viral Signal Readings</div>',
+    unsafe_allow_html=True
+)
 
 columns = st.columns(3)
 
 for i, (name, reading) in enumerate(latest_readings.items()):
     status = warnings[name]
-    color = STATUS_COLORS[status]
+    badge_color = STATUS_COLORS[status]
+    community_color = COMMUNITY_COLORS[name]
     card_html = (
-        '<div class="card">'
+        f'<div class="card" style="border-top: 8px solid {community_color};">'
         f'<div class="card-title">{name}</div>'
         '<div class="card-label">Viral Signal</div>'
-        f'<div class="card-value">{reading}</div>'
-        f'<div class="badge" style="background-color:{color};">{status}</div>'
+        f'<div class="card-value">{reading:.1f}</div>'
+        f'<div class="badge" style="background-color:{badge_color};">{status}</div>'
         '<div class="card-label">Suggested action</div>'
         f'<div class="card-action">{actions[status]}</div>'
         '</div>'
@@ -196,32 +252,76 @@ for i, (name, reading) in enumerate(latest_readings.items()):
     with columns[i]:
         st.markdown(card_html, unsafe_allow_html=True)
 
-# ---------- Current readings bar chart ----------
-st.header("Current Readings by Community")
-
-bar_df = pd.DataFrame({
-    "Community": list(latest_readings.keys()),
-    "Viral Signal": list(latest_readings.values()),
-    "Status": [warnings[n] for n in latest_readings]
+# ---------- Shared chart pieces ----------
+threshold_df = pd.DataFrame({
+    "Level": [NORMAL_LIMIT, WATCH_LIMIT],
+    "Name": [f"Watch level ({NORMAL_LIMIT})",
+             f"Investigate level ({WATCH_LIMIT})"]
 })
 
-bar_chart = alt.Chart(bar_df).mark_bar(
-    cornerRadiusTopLeft=12,
-    cornerRadiusTopRight=12,
-    size=90
+threshold_lines = alt.Chart(threshold_df).mark_rule(
+    strokeDash=[8, 6], strokeWidth=2
 ).encode(
-    x=alt.X("Community:N", axis=alt.Axis(labelAngle=0, title=None, labelFontSize=15)),
-    y=alt.Y("Viral Signal:Q", scale=alt.Scale(domain=[0, 100]),
-            axis=alt.Axis(labelFontSize=14, titleFontSize=15)),
-    color=alt.Color("Status:N", scale=status_scale,
-                    legend=alt.Legend(orient="bottom", title=None, labelFontSize=15)),
-    tooltip=["Community", "Viral Signal", "Status"]
-).properties(height=360)
+    y="Level:Q",
+    color=alt.Color(
+        "Name:N",
+        scale=alt.Scale(
+            domain=list(threshold_df["Name"]),
+            range=["#D97706", "#DC2626"]
+        ),
+        legend=alt.Legend(orient="bottom", title=None, labelFontSize=14)
+    )
+)
 
-st.altair_chart(bar_chart)
+def make_line_chart(data, x_values, x_title, y_name, y_max):
+    x_axis = alt.Axis(
+        values=x_values,
+        labelExpr="'Day ' + datum.value",
+        labelFontSize=14,
+        title=x_title,
+        titleFontSize=15
+    )
+    x_enc = alt.X("Day:Q", axis=x_axis,
+                  scale=alt.Scale(domain=[min(x_values) - 1, max(x_values) + 1]))
+    y_enc = alt.Y(f"{y_name}:Q",
+                  scale=alt.Scale(domain=[0, y_max]),
+                  axis=alt.Axis(labelFontSize=14, titleFontSize=15))
 
-# ---------- Historical graph ----------
-st.header("Historical Viral Signal")
+    lines = alt.Chart(data).mark_line(
+        strokeWidth=4,
+        interpolate="monotone",
+        point=alt.OverlayMarkDef(size=120, filled=True)
+    ).encode(
+        x=x_enc,
+        y=y_enc,
+        color=alt.Color("Community:N", scale=community_scale,
+                        legend=alt.Legend(orient="bottom", title=None,
+                                          labelFontSize=15)),
+        tooltip=["Day", "Community", alt.Tooltip(f"{y_name}:Q", format=".1f")]
+    )
+
+    layers = [threshold_lines]
+
+    # A soft light glow under the lines so dark colours stay visible in dark mode
+    if IS_DARK:
+        glow = alt.Chart(data).mark_line(
+            strokeWidth=10,
+            interpolate="monotone",
+            color="white",
+            opacity=0.28
+        ).encode(x=x_enc, y=y_enc, detail="Community:N")
+        layers.append(glow)
+
+    layers.append(lines)
+
+    return (
+        alt.layer(*layers)
+        .resolve_scale(color="independent")
+        .properties(height=420)
+    )
+
+# ---------- Historical graph (15 days) ----------
+st.header("Historical Viral Signal (15 Days)")
 
 historical_data = {
     "Community A": community_a,
@@ -234,50 +334,15 @@ historical_data["Community A"][-1] = latest_a
 historical_data["Community B"][-1] = latest_b
 historical_data["Community C"][-1] = latest_c
 
-historical_df = pd.DataFrame(historical_data, index=weeks)
-historical_df.index.name = "Week"
+historical_df = pd.DataFrame(historical_data, index=test_days)
+historical_df.index.name = "Day"
 
 history_long = historical_df.reset_index().melt(
-    "Week", var_name="Community", value_name="Viral Signal"
-)
-
-threshold_df = pd.DataFrame({
-    "Level": [40, 70],
-    "Name": ["Watch level (40)", "Investigate level (70)"]
-})
-
-threshold_lines = alt.Chart(threshold_df).mark_rule(
-    strokeDash=[8, 6], strokeWidth=2
-).encode(
-    y="Level:Q",
-    color=alt.Color(
-        "Name:N",
-        scale=alt.Scale(
-            domain=["Watch level (40)", "Investigate level (70)"],
-            range=["#D97706", "#DC2626"]
-        ),
-        legend=alt.Legend(orient="bottom", title=None, labelFontSize=14)
-    )
-)
-
-history_lines = alt.Chart(history_long).mark_line(
-    strokeWidth=4,
-    interpolate="monotone",
-    point=alt.OverlayMarkDef(size=110, filled=True)
-).encode(
-    x=alt.X("Week:N", sort=weeks,
-            axis=alt.Axis(labelAngle=0, title=None, labelFontSize=14)),
-    y=alt.Y("Viral Signal:Q", scale=alt.Scale(domain=[0, 100]),
-            axis=alt.Axis(labelFontSize=14, titleFontSize=15)),
-    color=alt.Color("Community:N", scale=community_scale,
-                    legend=alt.Legend(orient="bottom", title=None, labelFontSize=15)),
-    tooltip=["Week", "Community", "Viral Signal"]
+    "Day", var_name="Community", value_name="Viral Signal"
 )
 
 st.altair_chart(
-    alt.layer(threshold_lines, history_lines)
-    .resolve_scale(color="independent")
-    .properties(height=420)
+    make_line_chart(history_long, test_days, "Day of testing", "Viral Signal", 15)
 )
 
 # ---------- Average and overall status ----------
@@ -290,50 +355,58 @@ col1, col2 = st.columns(2)
 col1.metric("Average Viral Signal", round(average_reading, 2))
 col2.metric("Overall Warning", overall_status)
 
-# ---------- Future predictions ----------
+# ---------- Future predictions (days) ----------
 st.header("Future Predictions")
 
-prediction_weeks = [2, 5, 8, 11, 14]
+st.markdown(
+    '<div class="desc">'
+    'These predictions come from a simple trend projection. For each community, '
+    'the change in viral signal between the first test (Day 3) and the latest '
+    'test (Day 15) is averaged into a daily rate of change. That daily rate is '
+    'then carried forward from the latest reading to estimate the signal on '
+    'Days 18, 21, 24, 27 and 30. It assumes the current trend continues '
+    'unchanged, so it is a demonstration and not a real forecast.'
+    '</div>',
+    unsafe_allow_html=True
+)
+
+prediction_days = [18, 21, 24, 27, 30]
 prediction_data = {}
 
 for name, readings in historical_data.items():
-    weekly_change = (readings[-1] - readings[0]) / 5
+    daily_change = (readings[-1] - readings[0]) / (test_days[-1] - test_days[0])
 
     predictions = []
 
-    for week in prediction_weeks:
-        prediction = readings[-1] + weekly_change * (week - 6)
-        predictions.append(round(prediction, 2))
+    for day in prediction_days:
+        prediction = readings[-1] + daily_change * (day - test_days[-1])
+        predictions.append(round(max(prediction, 0), 1))
 
     prediction_data[name] = predictions
 
-prediction_df = pd.DataFrame(prediction_data, index=prediction_weeks)
-prediction_df.index.name = "Week"
+prediction_df = pd.DataFrame(prediction_data, index=prediction_days)
+prediction_df.index.name = "Day"
 
-st.dataframe(prediction_df)
+display_df = prediction_df.copy()
+display_df.index = [f"Day {d}" for d in prediction_days]
+display_df.index.name = "Day"
+
+st.dataframe(display_df.style.format("{:.1f}"))
 
 prediction_long = prediction_df.reset_index().melt(
-    "Week", var_name="Community", value_name="Predicted Signal"
+    "Day", var_name="Community", value_name="Predicted Signal"
 )
 
-prediction_chart = alt.Chart(prediction_long).mark_line(
-    strokeWidth=4,
-    interpolate="monotone",
-    point=alt.OverlayMarkDef(size=110, filled=True)
-).encode(
-    x=alt.X("Week:O", axis=alt.Axis(labelAngle=0, title="Predicted week",
-                                    labelFontSize=14, titleFontSize=15)),
-    y=alt.Y("Predicted Signal:Q",
-            axis=alt.Axis(labelFontSize=14, titleFontSize=15)),
-    color=alt.Color("Community:N", scale=community_scale,
-                    legend=alt.Legend(orient="bottom", title=None, labelFontSize=15)),
-    tooltip=["Week", "Community", "Predicted Signal"]
-).properties(height=420)
+predicted_max = max(15, float(prediction_long["Predicted Signal"].max()) + 1)
 
-st.altair_chart(prediction_chart)
+st.altair_chart(
+    make_line_chart(prediction_long, prediction_days, "Predicted day",
+                    "Predicted Signal", predicted_max)
+)
 
 st.caption(
     "Disclaimer: All readings and predictions are fictional. "
-    "The prediction model is a simple mathematical projection, "
-    "not a real outbreak forecasting tool."
+    "Warning levels are modelled on the CDC Wastewater Viral Activity Level "
+    "categories for COVID-19. The prediction model is a simple mathematical "
+    "projection, not a real outbreak forecasting tool."
 )
